@@ -15,6 +15,7 @@ Open the URL printed by Vite (normally `http://localhost:5173`). The development
 
 ```bash
 npm run typecheck
+npm run test:engine
 npm run build
 npm run preview
 ```
@@ -29,6 +30,7 @@ The preview server normally listens on `http://localhost:4173`. The build runs s
 - **Face restoration:** optional local face detection or manual rectangular ROIs, independent face enable/strength controls, global strength, and elliptical feathered blend-back. Conservative local DSP works without a restoration model.
 - **Background removal:** optional cached ONNX segmentation with matte strength, feather, and choke/expand controls.
 - **Non-destructive stack:** operations run in order with visibility, reordering, removal, per-step blend, parameter editing, undo/redo, JSON presets, and bounded LRU intermediate snapshots. Brush masks and face ROIs are image-specific and are excluded from saved presets.
+- **RawRoom photo presets:** Portrait finish, Landscape detail, Object cleanup, and Scan cleanup are reusable operation stacks. The landing-page cards apply them directly; masks and face ROIs start empty and remain image-specific.
 - **Export:** PNG, WebP, JPEG, and browser-supported AVIF with actual encoded-size readout. Canvas export strips EXIF and other metadata.
 - **Batch:** files are decoded and processed strictly sequentially with per-file queued/processing/done/failed/cancelled states, cancellation, a configurable filename suffix, and a dependency-free ZIP export.
 
@@ -49,7 +51,9 @@ The layout adapts to narrow screens, short landscape viewports, and different as
 
 ## Model configuration
 
-Edit `src/engine/models.config.ts` to self-host or replace optional ONNX weights. Each entry supports a CORS-enabled `url` and an optional SHA-256 `checksum`. The Model Manager can also import a local `.onnx` file into IndexedDB without a network request. Use the NCHW input/output conventions documented in that file.
+`src/engine/models.config.ts` defines six on-demand model slots: 4x and 2x upscaling, segmentation, LaMa inpainting, YuNet face detection, and GFPGAN face restoration. Downloads use CORS-enabled GitHub asset URLs and are verified against SHA-256 digests before entering IndexedDB. No weights are committed or fetched automatically. The Model Manager also supports an explicit local `.onnx` import for a compatible custom export.
+
+The asset sizes, tensor contracts, checksums, and upstream notices are collected in `public/models/README.md` and `public/models/LICENSES.md`. Use the NCHW input/output conventions documented in `src/engine/models.config.ts` when replacing an export.
 
 An invalid or incompatible cached model falls back to the corresponding local algorithm where one exists. Background removal reports when a segmentation model is required. WebP and AVIF encoding depend on browser support; RawRoom reports unsupported encoders instead of writing a file with the wrong type.
 

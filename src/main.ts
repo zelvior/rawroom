@@ -16,6 +16,7 @@ import {
   type PipelineOperation,
   type PipelinePreset,
 } from './engine/pipeline';
+import { getPhotoPreset, PHOTO_PRESETS } from './engine/photoPresets';
 import { emptyMask, type MaskData } from './engine/inpaint';
 import type { FaceBox } from './engine/faceRestore';
 import { LocalBridge } from './engine/localBridge';
@@ -65,7 +66,14 @@ let activeOperationId: string | null = null;
 let undoStack: PipelineOperation[][] = [];
 let redoStack: PipelineOperation[][] = [];
 let pendingExport: ExportOptions = { format: 'png', quality: 92, background: null, stripMetadata: true };
-let savedPresets: SavedPreset[] = [];
+let savedPresets: SavedPreset[] = PHOTO_PRESETS.map((preset): SavedPreset => ({
+  id: preset.id,
+  preset: {
+    version: 1,
+    name: preset.name,
+    operations: cloneOperations(preset.operations),
+  },
+}));
 let sourceKey = '';
 let requestSerial = 0;
 let loadSerial = 0;
@@ -677,6 +685,31 @@ async function loadPreset(file: File): Promise<void> {
   }
 }
 
+function applyPhotoPreset(id: string): void {
+  const preset = getPhotoPreset(id);
+  if (!preset) {
+    showNotice('That photo preset is not available.', 'error');
+    return;
+  }
+  const next = cloneOperations(preset.operations).map((operation): PipelineOperation => {
+    if (operation.kind === 'inpaint') {
+      return { ...operation, mask: emptyMask(original?.width ?? 1, original?.height ?? 1) };
+    }
+    if (operation.kind === 'faceRestore') return { ...operation, faces: [] };
+    return operation;
+  });
+  applyOperations(next, true, 'main');
+  const roiOperation = next.find((operation) => operation.kind === 'inpaint' || operation.kind === 'faceRestore');
+  if (roiOperation) selectOperation(roiOperation.id);
+  if (original && next.some((operation) => operation.kind === 'inpaint')) setMode('brush');
+  const instruction = preset.id === 'object-cleanup' && original
+    ? ' Draw a mask on the image to begin removal.'
+    : original
+      ? ' Review the ordered operations or adjust them in the sidebar.'
+      : ' Open a photo to process the stack.';
+  showNotice(`Applied ${preset.name}.${instruction}`);
+}
+
 function resetOperationsForImage(width: number, height: number): void {
   operations = cloneOperations(operations).map((operation) => {
     if (operation.kind === 'inpaint') return { ...operation, mask: emptyMask(width, height) };
@@ -923,7 +956,11 @@ function cancelBatch(): void {
 function bindFileInput(): void {
   const open = (): void => fileInput.click();
   required('open-btn').addEventListener('click', open);
+  required('landing-open-btn').addEventListener('click', open);
   required('pick-btn').addEventListener('click', open);
+  document.querySelectorAll<HTMLButtonElement>('[data-photo-preset]').forEach((button) => {
+    button.addEventListener('click', () => applyPhotoPreset(button.dataset.photoPreset ?? ''));
+  });
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (file) void loadFile(file);
@@ -1077,6 +1114,7 @@ function bootstrap(): void {
   controlPanel.setImageReady(false);
   controlPanel.setOperations([]);
   history.setOperations([]);
+  refreshPresetChoices();
   bindFileInput();
   bindKeyboard();
   client.init((info) => {

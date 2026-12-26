@@ -14,6 +14,8 @@ export interface UpscaleResult {
 
 export interface ONNXUpscaler {
   scale: number;
+  /** Fixed square input size, when the ONNX export requires one. */
+  inputSize?: number;
   inputRange: ValueRange;
   outputRange: ValueRange;
   /** Return exactly 3 * (tw * scale) * (th * scale) NCHW float values. */
@@ -203,7 +205,7 @@ function toCHW(
 
 function chwToRGBA(chw: Float32Array, rw: number, rh: number, range: ValueRange): Uint8ClampedArray {
   const out = new Uint8ClampedArray(rw * rh * 4);
-  const scale = range === '0..255' ? 1 : 255;
+  const scale = range === '0..255' ? 1 : range === '-1..1' ? 127.5 : 255;
   const offset = range === '-1..1' ? 127.5 : 0;
   const plane = rw * rh;
   for (let index = 0; index < plane; index++) {
@@ -246,9 +248,13 @@ export async function onnxUpscale(
   const scale = model.scale;
   const ow = w * scale;
   const oh = h * scale;
-  const outputTile = p.tileSize * scale;
+  // Fixed-shape exports should receive their native tile size whenever the
+  // caller did not request a smaller one. This avoids upscaling a fixed model's
+  // output a second time just to satisfy the requested output dimensions.
+  const tileSize = Math.min(p.tileSize, model.inputSize ?? p.tileSize);
+  const outputTile = tileSize * scale;
   const outputOverlap = p.overlap * scale;
-  const inputTiles = splitTiles(w, h, p.tileSize, p.overlap);
+  const inputTiles = splitTiles(w, h, tileSize, p.overlap);
   const out = new Uint8ClampedArray(ow * oh * 4);
 
   await stitchTiles(out, {
