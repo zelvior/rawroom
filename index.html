@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="Local-first image enhancement, restoration, inpainting, and batch processing in your browser." />
+    <title>RawRoom — Image Enhancement &amp; Restoration</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="topbar__left">
+          <span class="brand">RawRoom</span>
+          <span class="brand__sub">local-first image studio</span>
+        </div>
+        <div class="topbar__center" id="image-info">No image loaded</div>
+        <div class="topbar__right">
+          <button class="btn btn--ghost" id="open-btn" type="button">Open image</button>
+          <button class="btn btn--ghost" id="batch-btn" type="button">Batch</button>
+          <button class="btn btn--ghost" id="original-btn" type="button" disabled>Original</button>
+          <span class="badge badge--dsp" id="backend-badge" title="Active processing backend">DSP</span>
+          <button class="btn btn--ghost" id="models-btn" type="button">Models</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="viewport" id="viewport" aria-label="Image viewport">
+          <div class="viewport__empty" id="viewport-empty">
+            <div class="dropzone" id="dropzone">
+              <p class="dropzone__title">Drop an image here</p>
+              <p class="dropzone__hint">or <button class="link" id="pick-btn" type="button">choose a file</button></p>
+              <p class="dropzone__formats">PNG · JPEG · WebP · AVIF — processed entirely on your device</p>
+            </div>
+          </div>
+          <div class="viewport__stage" id="viewport-stage" data-interaction="pan" hidden>
+            <div class="stage__transform" id="stage-transform">
+              <canvas id="canvas-before" class="stage__canvas"></canvas>
+              <canvas id="canvas-after" class="stage__canvas"></canvas>
+              <canvas id="mask-canvas" class="stage__mask" aria-label="Inpainting mask overlay"></canvas>
+              <div class="stage__divider" id="stage-divider">
+                <div class="stage__divider-handle" id="stage-divider-handle"></div>
+              </div>
+              <div class="stage__face-roi" id="face-roi" hidden></div>
+            </div>
+            <div class="stage__labels" aria-hidden="true">
+              <span class="stage__label stage__label--after">After</span>
+              <span class="stage__label stage__label--before">Before</span>
+            </div>
+          </div>
+          <div class="notice" id="notice" role="status" hidden></div>
+          <div class="viewport__shortcut" id="viewport-shortcut">B brush · [ ] size · Space pan · \ original</div>
+        </section>
+
+        <aside class="sidebar" id="sidebar" hidden>
+          <div class="sidebar__scroll">
+            <section class="history" id="history-panel" aria-label="Operation history"></section>
+            <div class="sidebar__scroll" id="tools"></div>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="statusbar" id="statusbar">
+        <div class="statusbar__stage" id="status-stage">Idle</div>
+        <progress class="statusbar__progress" id="status-progress" max="1" value="0" hidden></progress>
+        <div class="statusbar__mem" id="status-mem"></div>
+        <div class="statusbar__actions">
+          <button class="btn btn--danger" id="cancel-btn" type="button" disabled>Cancel</button>
+        </div>
+      </footer>
+    </div>
+
+    <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,image/avif" hidden />
+    <input type="file" id="preset-input" accept="application/json,.json" hidden />
+
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="drawer" id="models-drawer" hidden aria-hidden="true" aria-label="Model Manager">
+      <div class="drawer__head">
+        <h2 class="drawer__title">Model Manager</h2>
+        <button class="btn btn--ghost" id="drawer-close" type="button">Close</button>
+      </div>
+      <p class="drawer__hint">
+        Optional neural models run in your browser via ONNX Runtime Web. Models are downloaded once and cached in
+        IndexedDB. DSP, diffusion inpainting, local face restoration, presets, and ZIP export need no download.
+      </p>
+      <div class="drawer__list" id="models-list"></div>
+    </aside>
+
+    <div class="modal-backdrop" id="batch-backdrop" hidden></div>
+    <div class="modal" id="batch-modal" role="dialog" aria-modal="true" aria-label="Batch processing" hidden></div>
+
+    <noscript>RawRoom requires JavaScript and Web Workers to process images locally.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
