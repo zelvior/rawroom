@@ -27,10 +27,107 @@
       <main class="workspace">
         <section class="viewport" id="viewport" aria-label="Image viewport">
           <div class="viewport__empty" id="viewport-empty">
-            <div class="dropzone" id="dropzone">
-              <p class="dropzone__title">Drop an image here</p>
-              <p class="dropzone__hint">or <button class="link" id="pick-btn" type="button">choose a file</button></p>
-              <p class="dropzone__formats">PNG · JPEG · WebP · AVIF — processed entirely on your device</p>
+            <div class="landing" id="landing-page">
+              <section class="landing__hero" aria-labelledby="landing-title">
+                <div class="landing__copy">
+                  <p class="landing__eyebrow">LOCAL-FIRST IMAGE STUDIO</p>
+                  <h1 id="landing-title">Photo editing<br />with the original in view.</h1>
+                  <p class="landing__lede">
+                    RawRoom keeps enhancement, restoration, and batch work in your browser.
+                    Your photographs stay on your device; every edit remains reversible.
+                  </p>
+                  <div class="landing__actions">
+                    <button class="btn btn--primary" id="landing-open-btn" type="button">Open a photo</button>
+                    <a class="btn btn--ghost" href="#preset-library">Browse presets</a>
+                  </div>
+                  <ul class="landing__proof" aria-label="Product principles">
+                    <li>On-device processing</li>
+                    <li>Non-destructive stack</li>
+                    <li>No account required</li>
+                  </ul>
+                </div>
+                <figure class="landing__hero-visual">
+                  <img src="/images/hero-portrait.jpg" alt="Editorial portrait in a charcoal studio" width="832" height="1248" fetchpriority="high" />
+                  <figcaption><span>Studio reference</span><span>Portrait · local workflow</span></figcaption>
+                </figure>
+              </section>
+
+              <section class="landing__principles" aria-label="RawRoom workflow">
+                <div><span>01</span><strong>Open</strong><p>PNG, JPEG, WebP, or AVIF.</p></div>
+                <div><span>02</span><strong>Edit</strong><p>Ordered operations with undo and redo.</p></div>
+                <div><span>03</span><strong>Export</strong><p>Download the finished image or a batch ZIP.</p></div>
+              </section>
+
+              <section class="landing__section" id="preset-library" aria-labelledby="preset-title">
+                <div class="landing__section-head">
+                  <div>
+                    <p class="landing__eyebrow">STARTING POINTS</p>
+                    <h2 id="preset-title">A preset for the photograph in front of you.</h2>
+                  </div>
+                  <p>Apply a reusable RawRoom stack, then adjust any operation. Masks and face ROIs stay image-specific.</p>
+                </div>
+                <div class="preset-grid">
+                  <article class="preset-card">
+                    <img src="/images/hero-portrait.jpg" alt="Portrait used for the portrait finishing preset" width="832" height="1248" loading="lazy" />
+                    <div class="preset-card__body">
+                      <p class="preset-card__index">01 / PORTRAIT</p>
+                      <h3>Portrait finish</h3>
+                      <p>Gentle denoise, balanced levels, and restrained sharpness.</p>
+                      <button class="btn btn--tiny" type="button" data-photo-preset="portrait-finish">Apply preset</button>
+                    </div>
+                  </article>
+                  <article class="preset-card">
+                    <img src="/images/preset-landscape.jpg" alt="Mountain lake used for the landscape detail preset" width="1248" height="832" loading="lazy" />
+                    <div class="preset-card__body">
+                      <p class="preset-card__index">02 / LANDSCAPE</p>
+                      <h3>Landscape detail</h3>
+                      <p>Levels, 2x enlargement, and fine detail with a local fallback.</p>
+                      <button class="btn btn--tiny" type="button" data-photo-preset="landscape-detail">Apply preset</button>
+                    </div>
+                  </article>
+                  <article class="preset-card">
+                    <img src="/images/preset-product.jpg" alt="Ceramic vase used for the object cleanup preset" width="832" height="1248" loading="lazy" />
+                    <div class="preset-card__body">
+                      <p class="preset-card__index">03 / OBJECT</p>
+                      <h3>Object cleanup</h3>
+                      <p>ROI removal with LaMa when cached and diffusion otherwise.</p>
+                      <button class="btn btn--tiny" type="button" data-photo-preset="object-cleanup">Apply preset</button>
+                    </div>
+                  </article>
+                  <article class="preset-card">
+                    <img src="/images/preset-scan.jpg" alt="Vintage photograph used for the scan cleanup preset" width="1248" height="832" loading="lazy" />
+                    <div class="preset-card__body">
+                      <p class="preset-card__index">04 / SCAN</p>
+                      <h3>Scan cleanup</h3>
+                      <p>JPEG deblock, light denoise, and controlled sharpening.</p>
+                      <button class="btn btn--tiny" type="button" data-photo-preset="scan-cleanup">Apply preset</button>
+                    </div>
+                  </article>
+                </div>
+              </section>
+
+              <section class="landing__section landing__workflow" id="local-workflow" aria-labelledby="workflow-title">
+                <div class="landing__section-head">
+                  <div>
+                    <p class="landing__eyebrow">THE LOCAL WORKFLOW</p>
+                    <h2 id="workflow-title">Your image does not leave the room.</h2>
+                  </div>
+                  <p>Browser workers use WebGPU or WASM. Optional neural weights are requested from Model Manager and cached locally.</p>
+                </div>
+                <div class="landing__workflow-grid">
+                  <div><span>Browser Local</span><p>Processing runs in a Web Worker with a DSP fallback.</p></div>
+                  <div><span>Ordered operations</span><p>Undo, redo, snapshots, and before/after comparison stay non-destructive.</p></div>
+                  <div><span>Optional companion</span><p>A loopback server is strictly opt-in. No external connection is made automatically.</p></div>
+                </div>
+              </section>
+
+              <section class="landing__open" aria-label="Open an image">
+                <div class="dropzone" id="dropzone">
+                  <p class="dropzone__title">Drop an image here</p>
+                  <p class="dropzone__hint">or <button class="link" id="pick-btn" type="button">choose a file</button></p>
+                  <p class="dropzone__formats">PNG · JPEG · WebP · AVIF — processed entirely on your device</p>
+                </div>
+              </section>
             </div>
           </div>
           <div class="viewport__stage" id="viewport-stage" data-interaction="pan" hidden>
@@ -80,8 +177,9 @@
         <button class="btn btn--ghost" id="drawer-close" type="button">Close</button>
       </div>
       <p class="drawer__hint">
-        Optional neural models run in your browser via ONNX Runtime Web. Models are downloaded once and cached in
-        IndexedDB. DSP, diffusion inpainting, local face restoration, presets, and ZIP export need no download.
+        Optional neural models run in your browser via ONNX Runtime Web. Downloads are SHA-256 verified and cached in
+        IndexedDB; custom ONNX imports are stored locally. DSP, diffusion inpainting, local face restoration, presets,
+        and ZIP export need no download.
       </p>
       <div class="drawer__list" id="models-list"></div>
     </aside>

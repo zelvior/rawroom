@@ -18,6 +18,8 @@ import {
   type FaceDetector,
   type FaceRestoreModel,
 } from '../engine/faceRestore';
+import { decodeYuNet, type YuNetTensor } from '../engine/yunet';
+import { resizeChw, rgbaFromChw } from '../engine/tensor';
 import {
   PipelineExecutor,
   type PipelineFrame,
@@ -250,8 +252,10 @@ async function extractUpscaleOutput(
 
 function makeUpscaler(handle: SessionHandle, entry: ModelEntry, token: JobToken): ONNXUpscaler {
   const scale = entry.scale ?? 2;
+  const fixedSize = entry.inputSize;
   return {
     scale,
+    inputSize: fixedSize,
     inputRange: entry.inputRange,
     outputRange: entry.outputRange,
     async infer(chw, tw, th) {
@@ -274,14 +278,24 @@ function makeUpscaler(handle: SessionHandle, entry: ModelEntry, token: JobToken)
           }
         }
       }
-      const tensor = new ort.Tensor('float32', input, [1, 3, paddedH, paddedW]);
+      let inputWidth = paddedW;
+      let inputHeight = paddedH;
+      if (fixedSize && (inputWidth !== fixedSize || inputHeight !== fixedSize)) {
+        input = resizeChw(input, inputWidth, inputHeight, fixedSize, fixedSize);
+        inputWidth = fixedSize;
+        inputHeight = fixedSize;
+      }
+      const tensor = new ort.Tensor('float32', input, [1, 3, inputHeight, inputWidth]);
       const feeds: Record<string, ort.Tensor> = { [handle.session.inputNames[0]]: tensor };
       let output: ort.InferenceSession.OnnxValueMapType | undefined;
       try {
         output = await runSession(entry, handle, feeds, token);
         const outputTensor = output[handle.session.outputNames[0]];
         if (!outputTensor) throw new Error('Upscale model did not return its declared output');
-        return await extractUpscaleOutput(outputTensor, tw, th, scale);
+        const extracted = await extractUpscaleOutput(outputTensor, inputWidth, inputHeight, scale);
+        const outputWidth = inputWidth * scale;
+        const outputHeight = inputHeight * scale;
+        return resizeChw(extracted, outputWidth, outputHeight, tw * scale, th * scale);
       } finally {
         tensor.dispose();
         disposeSessionValues(output);
@@ -339,19 +353,6 @@ function makeSegmenter(handle: SessionHandle, entry: ModelEntry, token: JobToken
       }
     },
   };
-}
-
-function rgbaFromChw(data: Float32Array, width: number, height: number): Uint8ClampedArray {
-  const plane = width * height;
-  if (data.length < plane * 3) throw new Error('Model returned insufficient RGB data');
-  const output = new Uint8ClampedArray(plane * 4);
-  for (let index = 0; index < plane; index++) {
-    output[index * 4] = data[index] * 255;
-    output[index * 4 + 1] = data[plane + index] * 255;
-    output[index * 4 + 2] = data[2 * plane + index] * 255;
-    output[index * 4 + 3] = 255;
-  }
-  return output;
 }
 
 function modelInput(
@@ -413,7 +414,7 @@ function makeInpainter(handle: SessionHandle, entry: ModelEntry, token: JobToken
         if (dims.length < 3) throw new Error('Inpainting output must have spatial dimensions');
         const outputH = dims[dims.length - 2];
         const outputW = dims[dims.length - 1];
-        const rgba = rgbaFromChw(data, outputW, outputH);
+        const rgba = rgbaFromChw(data, outputW, outputH, entry.outputRange);
         return width === outputW && height === outputH
           ? rgba
           : bilinearResize(rgba, outputW, outputH, width, height);
@@ -445,7 +446,7 @@ function makeFaceRestorer(handle: SessionHandle, entry: ModelEntry, token: JobTo
         if (dims.length < 3) throw new Error('Face restoration output must have spatial dimensions');
         const outputH = dims[dims.length - 2];
         const outputW = dims[dims.length - 1];
-        const rgba = rgbaFromChw(data, outputW, outputH);
+        const rgba = rgbaFromChw(data, outputW, outputH, entry.outputRange);
         return width === outputW && height === outputH
           ? rgba
           : bilinearResize(rgba, outputW, outputH, width, height);
@@ -469,6 +470,23 @@ function makeFaceDetector(handle: SessionHandle, entry: ModelEntry, token: JobTo
       let output: ort.InferenceSession.OnnxValueMapType | undefined;
       try {
         output = await runSession(entry, handle, feeds, token);
+        if (entry.detectorFormat === 'yunet') {
+          const tensors: YuNetTensor[] = [];
+          for (const name of handle.session.outputNames) {
+            const outputTensor = output[name];
+            if (!outputTensor) throw new Error(`Face detector did not return ${name}`);
+            const data = await floatData(outputTensor);
+            const dims = outputTensor.dims;
+            if (dims.length < 2) throw new Error(`YuNet output ${name} has no spatial rows`);
+            tensors.push({
+              name,
+              data,
+              rows: dims[dims.length - 2],
+              columns: dims[dims.length - 1],
+            });
+          }
+          return decodeYuNet(tensors, size, size);
+        }
         const outputTensor = output[handle.session.outputNames[0]];
         if (!outputTensor) throw new Error('Face detector did not return its declared output');
         const data = await floatData(outputTensor);

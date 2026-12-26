@@ -727,24 +727,40 @@ export class Controls {
     progress.value = 0;
     progress.hidden = true;
     const action = button(cached ? 'Clear cache' : entry.url ? 'Download' : 'Import ONNX');
+    const importAction = button('Import ONNX', 'btn btn--tiny');
     const fileInput = element('input');
     fileInput.type = 'file';
     fileInput.accept = '.onnx,application/octet-stream';
     fileInput.hidden = true;
     fileInput.addEventListener('change', () => {
       const file = fileInput.files?.[0];
-      if (file) void this.handleModelImport(entry, file, action, status, progress);
+      if (file) void this.handleModelImport(entry, file, importAction, status, progress);
       fileInput.value = '';
     });
     action.addEventListener('click', () => {
       if (!cached && !entry.url) fileInput.click();
       else void this.handleModelAction(entry, action, status, progress, cached);
     });
+    importAction.addEventListener('click', () => fileInput.click());
     const head = element('div', 'model__head');
     const title = element('div');
     title.append(name, purpose);
-    head.append(title, action);
+    const actions = element('div', 'model__actions');
+    actions.append(importAction, action);
+    head.append(title, actions);
     row.append(head, description, progress, status, fileInput);
+    if (entry.license || entry.sourceUrl) {
+      const provenance = element('p', 'model__provenance');
+      if (entry.license) provenance.append(element('span', '', entry.license));
+      if (entry.sourceUrl) {
+        const source = element('a', 'model__source', 'Source & license');
+        source.href = entry.licenseUrl ?? entry.sourceUrl;
+        source.target = '_blank';
+        source.rel = 'noopener noreferrer';
+        provenance.append(source);
+      }
+      row.append(provenance);
+    }
     return row;
   }
 
@@ -801,8 +817,10 @@ export class Controls {
     status.textContent = `Importing ${(file.size / 1048576).toFixed(1)} MB…`;
     try {
       const buffer = await file.arrayBuffer();
-      await modelCache.store(entry, buffer);
-      status.textContent = 'Cached locally';
+      // A user-selected local file may be a different compatible export. Remote
+      // downloads always use the configured digest; custom imports are explicit.
+      await modelCache.store(entry, buffer, undefined, false);
+      status.textContent = 'Cached locally · custom import';
       await this.refreshModelsList();
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'Could not import ONNX file';

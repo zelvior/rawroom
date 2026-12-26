@@ -105,10 +105,15 @@ export class ModelCache {
   }
 
   /** Store a user-selected, self-hosted ONNX file without making a request. */
-  async store(entry: ModelEntry, buffer: ArrayBuffer, signal?: AbortSignal): Promise<void> {
+  async store(
+    entry: ModelEntry,
+    buffer: ArrayBuffer,
+    signal?: AbortSignal,
+    verifyChecksum = true,
+  ): Promise<void> {
     if (buffer.byteLength === 0) throw new Error(`The ONNX file for ${entry.name} is empty`);
     if (buffer.byteLength > 1024 * 1024 * 1024) throw new Error(`The ONNX file for ${entry.name} exceeds the 1 GB import limit`);
-    await this.storeAndVerify(entry, buffer, signal);
+    await this.storeAndVerify(entry, buffer, signal, verifyChecksum);
   }
 
   async clearAll(): Promise<void> {
@@ -164,9 +169,14 @@ export class ModelCache {
     return buffer;
   }
 
-  private async storeAndVerify(entry: ModelEntry, buffer: ArrayBuffer, signal?: AbortSignal): Promise<void> {
+  private async storeAndVerify(
+    entry: ModelEntry,
+    buffer: ArrayBuffer,
+    signal?: AbortSignal,
+    verifyChecksum = true,
+  ): Promise<void> {
     throwIfAborted(signal);
-    if (entry.checksum) {
+    if (verifyChecksum && entry.checksum) {
       const actual = await sha256(buffer);
       if (actual.toLowerCase() !== entry.checksum.toLowerCase()) {
         throw new Error(`Checksum mismatch for ${entry.name}: expected ${entry.checksum}, got ${actual}`);
